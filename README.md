@@ -1,5 +1,7 @@
 # Claude Office
 
+![The office: mini Claudes at their desks, with a city at dusk outside](docs/office.png)
+
 A small pixel art office in its own window. Hook it to a Claude Code chat and every agent working on
 that chat is a mini Claude at a desk: the main agent and each subagent. You see what each one is
 working on, for how long, and whether it needs you, hit an error or went quiet. You can fire one, and
@@ -16,6 +18,7 @@ Windows only for now. Needs Node, Microsoft Edge and Claude Code 2.1.358 or newe
 
 - `/office` in any chat opens its office. Type it again to bring back a window you closed.
 - `/office close` unhooks the chat.
+- The workers' names are the list at the top of `web/people.js`. Change them, then press F5 in the office.
 - Click a worker, or its name tag, for details and the Fire button. Point at a tag to read the whole job.
 - "Went home" lists the last 30 who left: their job, how it ended and how long it took. It is gone
   when the chat ends.
@@ -35,3 +38,7 @@ nothing leaves this computer.
 
 The second fires real subagents of the real engine with a scripted model: no login, no tokens.
 The third opens an office with made-up workers in every state.
+
+## Credit
+
+An unofficial fan project, not made or endorsed by Anthropic. Claude and its character belong to Anthropic.

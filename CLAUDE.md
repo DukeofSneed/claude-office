@@ -19,4 +19,4 @@ subagent. README.md says how to run and test it, PLAN.md what it should become.
 - Jobs, notes and questions come from prompts and agents: show them with `textContent`, never as HTML.
 - What workers say is written in `people.js`. Never ask a model for it.
 - Test on a throwaway chat or the scripted model, never on a chat the user is using.
-- The workers are our own drawings, but the character is Anthropic's: keep this private and raise it with the user before sharing.
+- The workers are our own drawings of Anthropic's character. This repo is public: keep the credit in README.md, and put no real chat, path or name in files or screenshots.

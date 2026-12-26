@@ -1,7 +1,42 @@
+// THE NAMES. Change, add or remove any: one on each line, in quotes, with a comma after it.
+// Then press F5 in the office window. Changing how many there are gives most workers another name.
+const NAMES = [
+  'Olive',
+  'Biscuit',
+  'Hugo',
+  'Pixel',
+  'Marnie',
+  'Tofu',
+  'Otis',
+  'Juniper',
+  'Waffles',
+  'Edith',
+  'Moss',
+  'Clementine',
+  'Gus',
+  'Noodle',
+  'Winnie',
+  'Basil',
+  'Dot',
+  'Chester',
+  'Maple',
+  'Fig',
+  'Rosalind',
+  'Bean',
+  'Percy',
+  'Sprout',
+  'Agnes',
+  'Mochi',
+  'Rufus',
+  'Pepper',
+  'Stanley',
+  'Kiwi',
+  'Mabel',
+]
+
 // Who each worker is. The same kind of agent is always the same character, and the main agent
 // is the same one every time this chat is opened. All lines are written here: no model is asked.
 
-const NAMES = ['Olive', 'Biscuit', 'Hugo', 'Pixel', 'Marnie', 'Tofu', 'Otis', 'Juniper', 'Waffles', 'Edith', 'Moss', 'Clementine', 'Gus', 'Noodle', 'Winnie', 'Basil', 'Dot', 'Chester', 'Maple', 'Fig', 'Rosalind', 'Bean', 'Percy', 'Sprout', 'Agnes', 'Mochi', 'Rufus', 'Pepper', 'Stanley', 'Kiwi', 'Mabel']
 const SHADES = ['clay', 'peach', 'rust', 'sand', 'rose']
 const HATS = ['cap', 'glasses', 'headphones', 'sprout', 'beanie', 'bow', 'party', 'tophat', 'none']
 const THINGS = ['plant', 'duck', 'cactus', 'lamp', 'books', 'fish', 'photo']
