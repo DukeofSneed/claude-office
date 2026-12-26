@@ -1,0 +1,5 @@
+{
+  "name": "claude-office",
+  "owner": { "name": "Joe" },
+  "plugins": [{ "name": "office", "source": "./", "description": "A pixel art office where this chat's agents are mini Claudes at their desks." }]
+}

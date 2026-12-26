@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Claude Office</title>
+<link rel="stylesheet" href="office.css">
+<script type="module" src="office.js"></script>
+<body>
+<header>
+  <h1 id="place">The office</h1>
+  <p id="count" role="status"></p>
+  <button id="gone" aria-controls="log" hidden></button>
+</header>
+<nav id="floors" aria-label="Floors" hidden>
+  <button id="down" aria-label="Floor below">‹</button>
+  <span id="floor"></span>
+  <button id="up" aria-label="Floor above">›</button>
+</nav>
+<main id="stage">
+  <canvas id="view" aria-hidden="true"></canvas>
+  <div id="tags"></div>
+  <div id="bubbles"></div>
+</main>
+<aside id="card" aria-labelledby="who" hidden>
+  <button id="close" class="x" aria-label="Close">×</button>
+  <h2 id="who"></h2>
+  <p id="role"></p>
+  <dl>
+    <dt>Job</dt><dd id="task"></dd>
+    <dt>Now</dt><dd id="now"></dd>
+    <dt>Time</dt><dd id="for"></dd>
+    <div id="bossrow"><dt>Works for</dt><dd id="boss"></dd></div>
+  </dl>
+  <button id="fire" class="danger"></button>
+  <div id="sure" hidden>
+    <p id="warn"></p>
+    <button id="yes" class="danger">Yes, fire</button>
+    <button id="keep">Keep</button>
+  </div>
+</aside>
+<aside id="log" aria-labelledby="logname" hidden>
+  <button id="shut" class="x" aria-label="Close">×</button>
+  <h2 id="logname">Went home</h2>
+  <ol id="list"></ol>
+</aside>
+<template id="row">
+  <li><span class="line"><i class="dot"></i><b class="name"></b><span class="time"></span></span><span class="job"></span><span class="end"></span></li>
+</template>
+<template id="tag">
+  <button class="tag"><span class="line"><i class="dot"></i><b class="name"></b><span class="time"></span></span><span class="job"></span></button>
+</template>
+</body>
+</html>

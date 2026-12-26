@@ -1,0 +1,50 @@
+// Who each worker is. The same kind of agent is always the same character, and the main agent
+// is the same one every time this chat is opened. All lines are written here: no model is asked.
+
+const NAMES = ['Olive', 'Biscuit', 'Hugo', 'Pixel', 'Marnie', 'Tofu', 'Otis', 'Juniper', 'Waffles', 'Edith', 'Moss', 'Clementine', 'Gus', 'Noodle', 'Winnie', 'Basil', 'Dot', 'Chester', 'Maple', 'Fig', 'Rosalind', 'Bean', 'Percy', 'Sprout', 'Agnes', 'Mochi', 'Rufus', 'Pepper', 'Stanley', 'Kiwi', 'Mabel']
+const SHADES = ['clay', 'peach', 'rust', 'sand', 'rose']
+const HATS = ['cap', 'glasses', 'headphones', 'sprout', 'beanie', 'bow', 'party', 'tophat', 'none']
+const THINGS = ['plant', 'duck', 'cactus', 'lamp', 'books', 'fish', 'photo']
+const HABITS = ['sip', 'spin', 'nap', 'hum', 'stretch', 'look']
+const MUGS = [['#6fcab6', '#3f9484'], ['#f0cd78', '#c29a3e'], ['#e07a92', '#a8465f'], ['#8fa3ee', '#5a6dbb'], ['#f7f3ea', '#c9c3b5']]
+
+const TEMPERS = [
+  { name: 'cheerful', hired: 'Morning, everyone!', done: 'Done! That was fun.', fired: 'I had a great time anyway!', stopped: 'Oh! Okay, stopping.', error: 'Oops. That broke.', poke: 'Hi there!', idle: ['I love this chair.', 'What are we making next?'] },
+  { name: 'grumpy', hired: 'Fine. I am here.', done: 'There. Finished.', fired: 'I quit first.', stopped: 'I was nearly done.', error: 'I knew it.', poke: 'Do not poke me.', idle: ['It is too bright in here.', 'Who took my stapler?'] },
+  { name: 'sleepy', hired: 'Is it morning yet?', done: 'All done. Nap time.', fired: 'So I can go to bed?', stopped: 'Mm? Stopping.', error: 'Maybe it was a dream.', poke: 'Huh? I was awake!', idle: ['Five more minutes.', 'Zzz. I am awake!'] },
+  { name: 'fancy', hired: 'Good day, colleagues.', done: 'Exquisite, if I may say so.', fired: 'How very dramatic.', stopped: 'As you wish.', error: 'How embarrassing.', poke: 'One does not poke.', idle: ['One does enjoy the view.', 'More tea, I think.'] },
+  { name: 'nervous', hired: 'Is this my desk? Is it?', done: 'I did it! Did I do it?', fired: 'I knew the plant hated me.', stopped: 'Was it me? It was me.', error: 'Please do not be mad.', poke: 'Eek! What did I do?', idle: ['Should I be doing something?', 'I checked the door twice.'] },
+  { name: 'show-off', hired: 'The expert has arrived.', done: 'Too easy.', fired: 'You will miss me.', stopped: 'Saving my best for later.', error: 'That was the computer.', poke: 'Autographs later.', idle: ['I type with no hands.', 'Ask me anything.'] },
+  { name: 'curious', hired: 'Ooh, what does this do?', done: 'Found it all!', fired: 'What is outside, though?', stopped: 'But I just got to the good part.', error: 'Huh. Interesting.', poke: 'Ooh, a giant hand!', idle: ['Who lives in that tower?', 'I wonder what is on floor 2.'] },
+]
+
+const hash = text => {
+  let h = 2166136261
+  for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619)
+  return h >>> 0
+}
+const pick = (list, seed, salt) => list[hash(`${salt}${seed}`) % list.length]
+
+export function person(seed) {
+  return {
+    seed,
+    name: pick(NAMES, seed, 'name'), shade: pick(SHADES, seed, 'shade'), hat: pick(HATS, seed, 'hat'), thing: pick(THINGS, seed, 'thing'),
+    habit: pick(HABITS, seed, 'habit'), mug: pick(MUGS, seed, 'mug'), temper: pick(TEMPERS, seed, 'temper'),
+    beat: hash(seed) % 1000, // so that no two of them blink together
+  }
+}
+
+// Gives each worker a person, once. A second one of a kind gets the next free character.
+const known = new Map()
+export function meet(workers, chat) {
+  for (const id of known.keys()) if (!workers.some(w => w.id === id)) known.delete(id)
+  for (const w of workers) {
+    if (known.has(w.id)) continue
+    const taken = new Set([...known.values()].map(p => p.name))
+    let p, n = 0
+    do p = person((w.id === 'main' ? `main ${chat}` : w.type) + (n++ || ''))
+    while (taken.has(p.name) && n < 200)
+    known.set(w.id, { ...p, tie: w.id === 'main' })
+  }
+  return known
+}

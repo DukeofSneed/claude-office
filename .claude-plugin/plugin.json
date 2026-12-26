@@ -1,0 +1,6 @@
+{
+  "name": "office",
+  "version": "0.1.0",
+  "description": "A pixel art office where this chat's agents are mini Claudes at their desks.",
+  "author": { "name": "Joe" }
+}
