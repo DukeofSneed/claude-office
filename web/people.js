@@ -70,15 +70,16 @@ export function person(seed) {
 }
 
 // Gives each worker a person, once. A second one of a kind gets the next free character.
+// seeds: who got which one before the page was loaded again.
 const known = new Map()
-export function meet(workers, chat) {
+export function meet(workers, chat, seeds = {}) {
   for (const id of known.keys()) if (!workers.some(w => w.id === id)) known.delete(id)
   for (const w of workers) {
     if (known.has(w.id)) continue
     const taken = new Set([...known.values()].map(p => p.name))
-    let p, n = 0
-    do p = person((w.id === 'main' ? `main ${chat}` : w.type) + (n++ || ''))
-    while (taken.has(p.name) && n < 200)
+    let p = seeds[w.id] && person(seeds[w.id]), n = 0
+    while (!p || (taken.has(p.name) && n < 200)) p = person((w.id === 'main' ? `main ${chat}` : w.type) + (n++ || ''))
+    seeds[w.id] = p.seed
     known.set(w.id, { ...p, tie: w.id === 'main' })
   }
   return known

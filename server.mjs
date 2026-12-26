@@ -9,8 +9,10 @@ import { existsSync } from 'node:fs'
 import { apply, canFire, clear, newOffice } from './roster.mjs'
 
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png' }
-const SHARED = ['roster.mjs']
-const FILES = ['office.html', 'office.css', 'office.js', 'art.js', 'life.js', 'people.js', 'iso.js', 'icon.png']
+const FILES = ['roster.mjs', ...['office.html', 'office.css', 'office.js', 'art.js', 'life.js', 'people.js', 'iso.js', 'icon.png'].map(f => `web/${f}`)]
+const load = file => readFile(new URL(file, import.meta.url))
+// Read once, so that an update of the plugin cannot give an open office a page that does not fit its server.
+const loaded = new Map(await Promise.all(FILES.map(async file => [file.split('/').pop(), await load(file)])))
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'" }
 
 const key = randomBytes(16).toString('hex')
@@ -19,6 +21,7 @@ const pages = new Set()
 const show = () => { for (const page of pages) page.write(`data: ${JSON.stringify(office)}\n\n`) }
 
 const server = createServer(async (req, res) => {
+  if (!URL.canParse(req.url, 'http://127.0.0.1')) return res.writeHead(400).end()
   const { host, origin, cookie = '' } = req.headers
   const home = `127.0.0.1:${server.address().port}`
   const url = new URL(req.url, `http://${home}`)
@@ -46,8 +49,10 @@ const server = createServer(async (req, res) => {
     return answer(204)
   }
   const file = url.pathname.slice(1)
-  if (!FILES.includes(file) && !SHARED.includes(file)) return answer(404)
-  answer(200, await readFile(new URL(SHARED.includes(file) ? `./${file}` : `./web/${file}`, import.meta.url)), { 'content-type': TYPES[file.split('.').pop()] })
+  if (!loaded.has(file)) return answer(404)
+  // The names are for the user to change: F5 shows them.
+  const body = file === 'people.js' ? await load('web/people.js').catch(() => loaded.get(file)) : loaded.get(file)
+  answer(200, body, { 'content-type': TYPES[file.split('.').pop()] })
 })
 
 const tell = message => process.stdout.write(JSON.stringify(message) + '\n')

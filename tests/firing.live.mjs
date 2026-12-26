@@ -22,14 +22,15 @@ const script = body => {
   if (!body.tools?.length) return 'ok'
   if (task) {
     if (task === 'LEFTOVER' && last.includes('RESULT')) return [ping(13, 300)]
+    if (task === 'PARENT' && last.includes('RESULT')) return [ping(15, 300)]
     if (last.includes('RESULT')) return `${task} finished`
-    return { SLOW: [ping(7, 300)], COUNT: [ping(8, 12)], STORY: 'story', FRONT: [ping(9, 300)], UNDER: [ping(11, 300)], WAIT: [ping(14, 300)], LEFTOVER: [{ name: 'Bash', input: { ...ping(12, 300).input, run_in_background: true } }] }[task]
+    return { SLOW: [ping(7, 300)], COUNT: [ping(8, 12)], STORY: 'story', FRONT: [ping(9, 300)], UNDER: [ping(11, 300)], WAIT: [ping(14, 300)], PARENT: [hire('Wait ping', 'TASK-WAIT', false)], LEFTOVER: [{ name: 'Bash', input: { ...ping(12, 300).input, run_in_background: true } }] }[task]
   }
   if (/fired this agent|task-notification|RESULT/.test(last)) told.push(last)
   if (last.includes('GO-BACK')) return [hire('Slow ping', 'TASK-SLOW', true), hire('Long story', 'TASK-STORY', true), hire('Untouched count', 'TASK-COUNT', true)]
   if (last.includes('GO-FRONT')) return [hire('Front ping', 'TASK-FRONT', false)]
   if (last.includes('GO-BOTH')) return [hire('Side ping', 'TASK-COUNT', true), hire('Under ping', 'TASK-UNDER', false)]
-  if (last.includes('GO-WAIT')) return [hire('Wait ping', 'TASK-WAIT', true)]
+  if (last.includes('GO-WAIT')) return [hire('Parent', 'TASK-PARENT', true)]
   if (last.includes('GO-LEFTOVER')) return [hire('Leftover ping', 'TASK-LEFTOVER', true)]
   if (last.includes('GO-MAIN')) return [ping(10, 300)]
   return 'Noted.'
@@ -79,6 +80,7 @@ await sleep(100)
 const link = readFileSync(env.OFFICE_LINK_FILE, 'utf8'), home = new URL(link).origin
 const cookie = (await fetch(link, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0]
 let workers = [], seen = new Map()
+const fired = new Set() // also those who were fired for a blink only: news of it can put the main agent back to work at once
 ;(async () => {
   let b = ''
   for await (const d of (await fetch(home + '/events', { headers: { cookie } })).body) {
@@ -87,6 +89,7 @@ let workers = [], seen = new Map()
       const line = `${w.type} "${w.job}" ${w.status} ${w.tool} ${w.note}`
       if (seen.get(w.id) !== line) log('  desk', w.seat, line)
       seen.set(w.id, line)
+      if (w.status === 'fired') fired.add(w.id)
     }
   }
 })().catch(() => {})
@@ -96,9 +99,10 @@ let failed = 0
 const check = (name, ok, more = '') => { if (!ok) failed++; log(ok ? 'PASS' : 'FAIL', name, more) }
 const fire = async (job, n) => {
   if (n) check(`${job}: its command is running`, await pings(n) > 0)
-  const from = Date.now()
-  await fetch(`${home}/fire?id=${by(job).id}`, { method: 'POST', headers: { cookie, origin: home } })
-  await until(job + ' fired', () => by(job)?.status === 'fired')
+  const from = Date.now(), { id } = by(job)
+  fired.delete(id)
+  await fetch(`${home}/fire?id=${id}`, { method: 'POST', headers: { cookie, origin: home } })
+  await until(job + ' fired', () => fired.has(id))
   check(`${job}: gone within 5 s`, Date.now() - from < 5000, `(${((Date.now() - from) / 1000).toFixed(2)} s)`)
   if (n) { await sleep(500); check(`${job}: its command is gone`, await pings(n) === 0) }
 }
@@ -136,8 +140,9 @@ say('GO-WAIT')
 await until('boss waits', () => by('Wait ping')?.tool && by('main').status === 'idle'); await sleep(1500)
 check('Wait ping: its command is running', await pings(14) > 0)
 await fetch(`${home}/fire?id=main`, { method: 'POST', headers: { cookie, origin: home } })
-await until('the team of a waiting boss', () => by('Wait ping')?.status === 'fired'); await sleep(500)
+await until('the team of a waiting boss', () => by('Wait ping')?.status === 'fired'); await sleep(1000)
 check('a boss who only waits can be fired, and the team goes', await pings(14) === 0)
+check('an agent that waits for its own agent goes with the boss, and does nothing more', by('Parent')?.status === 'fired' && await pings(15) === 0, by('Parent')?.status)
 let open = true
 const ended = fetch(home + '/events', { headers: { cookie } }).then(async r => { for await (const _ of r.body); }).catch(() => {}).then(() => { open = false })
 await sleep(200)

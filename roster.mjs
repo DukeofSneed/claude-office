@@ -33,7 +33,7 @@ export function apply(office, e, now) {
   if (!main) return
   const to = team(office).length ? 'suite' : 'desk'
   // What it was doing when it set off says where it stood.
-  if (to !== (main.trips.at(-1)?.to ?? 'desk')) main.trips = [...main.trips, { to, at: now, was }].slice(-4)
+  if (to !== (main.trips.at(-1)?.to ?? 'desk')) main.trips = [...main.trips, { to, at: now, was }].slice(-40)
 }
 
 function change(office, e, now) {
@@ -58,8 +58,8 @@ function change(office, e, now) {
   const leave = status => {
     // The news that it left can come twice, the second time with the better reason.
     const first = w.leftAt || now
-    Object.assign(w, { status, tool: '', calls: [], leftAt: now })
-    w.toSuite = team(office).length > 0 // where the one who gets its work is
+    Object.assign(w, { status, tool: '', calls: [], leftAt: first })
+    if (first === now) w.toSuite = team(office).length > 0 // where the one who gets its work is
     const { id, type, job, since } = w
     office.log = [{ id, type, job, since, status, leftAt: first }, ...office.log.filter(x => x.id !== id || x.since !== since)].slice(0, LOG)
   }
@@ -77,6 +77,7 @@ function change(office, e, now) {
       if (e.t === 'tool-end') w.calls = w.calls.filter(c => c.call !== e.call)
       if (w.status === 'needs' && w.asks === e.tool) w.status = 'working'
       return show()
+    case 'step': return void (w.status === 'needs' && Object.assign(w, { status: 'working', tool: '', note: '', calls: [] }))
     case 'needs': return void Object.assign(w, { status: 'needs', asks: e.tool, note: e.what })
     case 'end': {
       const bad = e.reason === 'error' || e.reason === 'refusal'

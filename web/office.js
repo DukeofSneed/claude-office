@@ -11,7 +11,7 @@ view.height = SIZE.h
 
 let office = { workers: [], log: [], place: '' }, people = new Map(), floor = 0, chosen = '', sure = false, closed = 0, zoom = 1
 
-const names = new Map() // also of those who have left
+const seeds = JSON.parse(sessionStorage.getItem('people') ?? '{}') // who is who, also of those who have left
 
 // ---------------------------------------------------------------- news from the server
 
@@ -19,8 +19,8 @@ const news = new EventSource('/events')
 news.onmessage = e => {
   closed = 0
   office = JSON.parse(e.data)
-  people = meet(office.workers, office.chat)
-  for (const [id, p] of people) names.set(id, p.name)
+  people = meet(office.workers, office.chat, seeds)
+  sessionStorage.setItem('people', JSON.stringify(seeds))
   settle()
   if (!office.workers.some(w => w.id === chosen && !w.leftAt)) choose('')
   words()
@@ -86,9 +86,10 @@ function confetti(x, y, ms) {
 
 let cast = []
 function draw(now) {
+  for (const w of office.workers) if (w.held < now) Object.assign(w, { tool: '', note: '', held: undefined })
   const here = office.workers.filter(w => Math.floor(w.seat / DESKS) === floor)
   cast = here.map(w => {
-    const p = people.get(w.id), a = act(w.held && w.held < now ? { ...w, tool: '', note: '' } : w, p, now)
+    const p = people.get(w.id), a = act(w, p, now)
     return { w, p, a: poke(a, p, now - poked.get(w.id)) }
   })
   g.setTransform(1, 0, 0, 1, 0, 0)
@@ -197,7 +198,7 @@ function words() {
   $('list').replaceChildren(...office.log.map(x => {
     const row = $('row').content.firstElementChild.cloneNode(true), part = (name, text) => { row.querySelector(name).textContent = text }
     row.dataset.status = x.status
-    part('.name', names.get(x.id) ?? person(x.type).name)
+    part('.name', person(seeds[x.id] ?? x.type).name)
     part('.time', clock(x.leftAt - x.since))
     part('.job', x.job || x.type)
     part('.end', `${doing(x, x.leftAt)} at ${new Date(x.leftAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`)
@@ -214,6 +215,7 @@ function words() {
   $('bossrow').hidden = !boss
   set($('boss'), boss?.name ?? '')
   const team = isBoss(w) ? staff.length - 1 : 0
+  sure &&= closed === 0 && canFire(w)
   $('fire').hidden = sure
   $('fire').disabled = closed > 0 || !canFire(w)
   set($('fire'), w.status === 'firing' ? 'Stopping…' : `Fire ${p.name}${team ? ' and the team' : ''}`)
@@ -234,6 +236,7 @@ $('fire').onclick = () => { sure = true; words(); $('keep').focus() }
 $('keep').onclick = () => { sure = false; words(); $('fire').focus() }
 $('yes').onclick = async () => {
   sure = false
+  words()
   const answer = await fetch(`/fire?id=${encodeURIComponent(chosen)}`, { method: 'POST' }).catch(() => null)
   if (!answer?.ok) set($('task'), 'That did not reach the office. It may have left already.')
 }

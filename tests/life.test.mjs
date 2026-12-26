@@ -53,3 +53,18 @@ test('it is promoted, sits in the suite in a suit, and goes back, without a jump
     assert.ok(act(w, p, end + 12_000).seated && !act(w, p, end + 12_000).suite)
   }
 })
+
+test('many short jobs in a row do not make the boss jump', () => {
+  for (const [work, gap] of [[4000, 1000], [5000, 2000], [3000, 1000]]) {
+    const office = idleOffice(), [w] = office.workers
+    let last, hired = 0
+    for (let now = 5000; now < 160_000; now += 50) {
+      const t = (now - 5000) % (work + gap)
+      if (t === 0) apply(office, { t: 'start', id: `s${++hired}`, type: 'Explore', job: 'x' }, now)
+      if (t === work) apply(office, { t: 'left', id: `s${hired}`, status: 'completed' }, now)
+      const a = act(w, p, now)
+      if (last) assert.ok(far(a, last) < 9, `a jump of ${far(a, last)} at ${now}`)
+      last = a
+    }
+  }
+})

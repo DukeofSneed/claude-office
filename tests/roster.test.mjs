@@ -92,3 +92,14 @@ test('firing the boss fires the whole team, also while it only waits', () => {
 test('the office is named after the project', () => {
   assert.deepEqual(['claude-office', 'Claude Funstuff', 'my_project', ''].map(officeName), ["Claude Office Project's Office", "Claude Funstuff Project's Office", "My Project's Office", 'Claude Office'])
 })
+
+test('a refused request does not keep the worker waving', () => {
+  const o = office(sub, { t: 'tool', id: 'a', call: 1, tool: 'Bash', hint: 'Build' }, { t: 'needs', id: 'a', tool: 'Bash', what: 'Can I use Bash?' }, { t: 'step', id: 'a' })
+  assert.deepEqual([who(o, 'a').status, who(o, 'a').tool], ['working', ''])
+})
+
+test('a late second report does not make it leave twice', () => {
+  const o = office(sub, { t: 'end', id: 'a', reason: 'answer' })
+  apply(o, { t: 'left', id: 'a', status: 'completed' }, 5000)
+  assert.equal(who(o, 'a').leftAt, 2)
+})

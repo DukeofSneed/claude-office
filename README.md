@@ -28,6 +28,8 @@ Windows only for now. Needs Node, Microsoft Edge and Claude Code 2.1.358 or newe
 - The city outside follows the clock of this computer. The main agent fetches a coffee when it has
   nothing to do, and runs back when you send something.
 
+After an update, start a new chat: a chat that is already open keeps the version it started with.
+
 If you move this folder, add the marketplace again with the new path.
 
 A chat where you never type `/office` sends and records nothing. Nothing is written to disk and

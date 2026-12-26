@@ -72,3 +72,7 @@ dd { overflow-wrap: anywhere; }
 .danger:hover:enabled { background: #cb3f59 !important; }
 #fire:disabled { background: none !important; border-color: var(--line) !important; color: var(--soft); cursor: default; }
 @media (prefers-reduced-motion: reduce) { #view { transition: none; } }
+
+/* It starts as "The office did not start": not to be seen while a healthy page loads. */
+#count { animation: late 0s 1s backwards; }
+@keyframes late { from { visibility: hidden; } }

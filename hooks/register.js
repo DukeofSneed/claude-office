@@ -17,7 +17,8 @@ function send($, event) {
   if (!office) return
   // A send from a step that was just cancelled fails, and that says nothing about the office:
   // only listen() decides that it has closed.
-  $.process.send({ token: office, text: JSON.stringify(event) + '\n' }).catch(() => {})
+  // These two characters end a line for the server, but JSON leaves them as they are.
+  $.process.send({ token: office, text: JSON.stringify(event).replace(/[\u2028\u2029]/g, ' ') + '\n' }).catch(() => {})
 }
 
 // What a tool call is about, in a few words.
@@ -33,6 +34,9 @@ function sendTool($, e) {
   else send($, { t: 'tool', ...at, hint: hint(e.input ?? e) })
 }
 
+// One that waits for an agent of its own is at work too.
+const atWork = async $ => (await $.agent.list()).filter(a => ['running', 'waiting'].includes(a.status))
+
 async function sendStart($, id) {
   const agent = (await $.agent.list()).find(a => a.id === id)
   send($, { t: 'start', id, type: agent?.type, job: agent?.description, boss: agent?.parentId })
@@ -41,11 +45,10 @@ async function sendStart($, id) {
 // Firing the main agent fires everyone who works for it, whether it is in a turn itself or waiting.
 async function fireAll($) {
   const working = mainTurn !== undefined
-  const team = async () => (await $.agent.list()).filter(a => a.status === 'running')
-  await Promise.all((await team()).map(a => fire($, a.id)))
+  await Promise.all((await atWork($)).map(a => fire($, a.id)))
   if (working) await fire($, MAIN)
   // One that was being hired just then.
-  await Promise.all((await team()).map(a => fire($, a.id)))
+  await Promise.all((await atWork($)).map(a => fire($, a.id)))
 }
 
 async function fire($, id) {
@@ -114,7 +117,7 @@ async function openOffice($) {
   void listen($, token)
   const cwd = await $.session.cwd()
   send($, { t: 'open', chat: await $.session.id(), place: cwd.split(/[\\/]/).pop(), busy: mainTurn !== undefined })
-  for (const agent of await $.agent.list()) if (agent.status === 'running') await sendStart($, agent.id)
+  for (const agent of await atWork($)) await sendStart($, agent.id)
   return text
 }
 
@@ -185,6 +188,12 @@ export const register = on => {
 
   on('classic.PostToolUseFailure', ($, e, next) => {
     send($, { t: 'tool-end', id: e.agent_id ?? MAIN, call: e.tool_use_id, tool: e.tool_name })
+    return next(e)
+  })
+
+  // All tools of a step have ended, also one that the user refused: that one has no news of its own.
+  on('classic.PostToolBatch', ($, e, next) => {
+    send($, { t: 'step', id: e.agent_id ?? MAIN })
     return next(e)
   })
 
