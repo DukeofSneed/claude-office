@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apply, clear, newOffice } from '../roster.mjs'
+import { apply, canFire, clear, isBoss, newOffice, officeName } from '../roster.mjs'
 
 const office = (...events) => {
   const o = newOffice()
@@ -78,4 +78,17 @@ test('those who left stay in the log, once for each job, with the better reason'
   apply(office, { t: 'start', id: 'a', type: 'Explore', job: 'Look again' }, 70_000)
   apply(office, { t: 'left', id: 'a', status: 'completed' }, 80_000)
   assert.deepEqual(office.log.map(x => x.job), ['Look again', 'Look'])
+})
+
+test('firing the boss fires the whole team, also while it only waits', () => {
+  const o = office({ t: 'start', id: 'main', job: 'x' }, sub, { ...sub, id: 'b' }, { t: 'end', id: 'main', reason: 'answer' })
+  assert.ok(isBoss(who(o, 'main')) && canFire(who(o, 'main')))
+  apply(o, { t: 'firing', id: 'main' }, 10)
+  assert.deepEqual(o.workers.map(w => w.status), ['idle', 'firing', 'firing'])
+  for (const id of ['a', 'b']) apply(o, { t: 'fired', id }, 11)
+  assert.ok(!isBoss(who(o, 'main')) && !canFire(who(o, 'main')))
+})
+
+test('the office is named after the project', () => {
+  assert.deepEqual(['claude-office', 'Claude Funstuff', 'my_project', ''].map(officeName), ["Claude Office Project's Office", "Claude Funstuff Project's Office", "My Project's Office", 'Claude Office'])
 })

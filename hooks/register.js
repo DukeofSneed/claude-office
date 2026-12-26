@@ -38,6 +38,16 @@ async function sendStart($, id) {
   send($, { t: 'start', id, type: agent?.type, job: agent?.description, boss: agent?.parentId })
 }
 
+// Firing the main agent fires everyone who works for it, whether it is in a turn itself or waiting.
+async function fireAll($) {
+  const working = mainTurn !== undefined
+  const team = async () => (await $.agent.list()).filter(a => a.status === 'running')
+  await Promise.all((await team()).map(a => fire($, a.id)))
+  if (working) await fire($, MAIN)
+  // One that was being hired just then.
+  await Promise.all((await team()).map(a => fire($, a.id)))
+}
+
 async function fire($, id) {
   try {
     if (id === MAIN) {
@@ -71,7 +81,7 @@ async function listen($, token) {
       rest = lines.pop()
       for (const line of lines) {
         const news = JSON.parse(line)
-        if (news.fire) void fire($, news.fire)
+        if (news.fire) void (news.fire === MAIN ? fireAll($).catch(() => {}) : fire($, news.fire))
         if (news.window) heard?.(news.window)
       }
     }

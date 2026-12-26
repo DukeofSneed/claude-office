@@ -7,15 +7,17 @@ const env = { ...process.env, ...(process.argv[2] && { OFFICE_LINK_FILE: process
 const server = spawn('node', [join(import.meta.dirname, '../server.mjs')], { env, stdio: ['pipe', 'pipe', 'inherit'] })
 const send = e => server.stdin.write(JSON.stringify(e) + '\n')
 let n = 0
+const here = new Set()
 const hire = (type, job, tool, hint, more) => {
   const id = `demo${++n}`
+  here.add(id)
   send({ t: 'start', id, type, job })
   if (tool) send({ t: 'tool', id, call: 1, tool, hint })
-  if (more) setTimeout(() => send({ id, ...more }), more.after ?? 0)
+  if (more) setTimeout(() => { if (more.t !== 'needs' && !here.delete(id)) return; send({ id, ...more }) }, more.after ?? 0)
   return id
 }
 // Firing works here too: the worker is told, and leaves.
-server.stdout.on('data', d => { for (const line of String(d).trim().split('\n')) { const { fire } = JSON.parse(line); if (fire) setTimeout(() => send({ t: 'fired', id: fire }), 400) } })
+server.stdout.on('data', d => { for (const line of String(d).trim().split('\n')) { const { fire } = JSON.parse(line); if (fire) setTimeout(() => { for (const id of fire === 'main' ? [...here, 'main'] : [fire]) { here.delete(id); send({ t: 'fired', id }) } }, 400) } })
 server.on('exit', () => process.exit())
 
 send({ t: 'open', chat: 'demo', place: 'Arcade game' })

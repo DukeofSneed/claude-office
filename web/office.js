@@ -1,6 +1,7 @@
-import { BAR, CAFE_FROM, CHAIR_FROM, DESKS, DESK_FROM, ORIGIN, PERSON_FROM, SIGNS, SIZE, blit, cafe, chair, chairFront, cubicle, desk, deskAt, hourOf, room, screen, signed, worker } from './art.js'
+import { BAR, CAFE_FROM, CHAIR_FROM, DESKS, DESK_FROM, ORIGIN, PERSON_FROM, SIGNS, SIZE, SUITE, blit, cafe, chair, chairFront, cubicle, desk, deskAt, hourOf, room, screen, signed, suiteBack, suiteFront, worker } from './art.js'
 import { act, doing } from './life.js'
 import { meet, person } from './people.js'
+import { canFire, isBoss, officeName } from '../roster.mjs'
 
 const $ = id => document.getElementById(id)
 const view = $('view'), g = view.getContext('2d'), stage = $('stage')
@@ -72,6 +73,17 @@ function poke(a, p, ms) {
   return { ...a, say: a.say || p.temper.poke, pose: { ...a.pose, eyes: 'wide', up: hop, ...(a.seated && { dir: 'y' }) } }
 }
 
+function confetti(x, y, ms) {
+  if (ms > 2600) return
+  const colors = ['#ffd166', '#6fd3b8', '#ff9fb5', '#8fb1f5', '#fffaf0']
+  for (let i = 0; i < 26; i++) {
+    const t = ms / 1000 - (i % 4) * 0.12
+    if (t < 0) continue
+    g.fillStyle = colors[i % 5]
+    g.fillRect(Math.round(x - y + (((i * 37) % 53) - 26) * Math.min(1.3, t * 1.8)), Math.floor((x + y) / 2 - 26 - 46 * t + 34 * t * t - (i % 7) * 2), 2, 1 + ((i + Math.floor(ms / 160)) % 2))
+  }
+}
+
 let cast = []
 function draw(now) {
   const here = office.workers.filter(w => Math.floor(w.seat / DESKS) === floor)
@@ -80,22 +92,24 @@ function draw(now) {
     return { w, p, a: poke(a, p, now - poked.get(w.id)) }
   })
   g.setTransform(1, 0, 0, 1, 0, 0)
-  g.drawImage(room(hourOf(now)), 0, 0)
+  g.clearRect(0, 0, SIZE.w, SIZE.h)
+  g.drawImage(room(hourOf(now), floor === 0), 0, 0)
   g.translate(ORIGIN.x, ORIGIN.y)
   const figure = ({ p, a }) => {
     put(worker(p, a.pose), Math.round(a.x), Math.round(a.y), PERSON_FROM)
     if (a.alert || (a.sign && !a.say)) sign(a.alert ? 'alert' : a.sign, a.x, a.y, (a.pose.sit ? 21 : 17) + (p.hat === 'glasses' || p.hat === 'none' ? 2 : 10), now)
   }
   // From the back to the front: row by row, and in a row the desks before those who walk past them.
-  const walking = cast.filter(c => c.a && !c.a.seated)
+  const suite = cast.filter(c => c.a && (c.a.suite || c.a.x >= 188)), boss = suite.find(c => c.a.seated)
+  const walking = cast.filter(c => c.a && !c.a.seated && !suite.includes(c))
   for (let i = 0; i < DESKS; i++) {
-    const seat = deskAt(i), one = cast.find(c => c.w.seat % DESKS === i), sitting = one?.a?.seated && one
+    const seat = deskAt(i), one = cast.find(c => c.w.seat % DESKS === i), sitting = one?.a?.seated && !one.a.suite && one
     put(cubicle(), seat.x, seat.y, DESK_FROM)
     const dir = sitting ? sitting.a.pose.dir : 'x'
     // Those who leave take their things.
     const owner = one?.a && one.a.pose.hold !== 'box' ? one.p : undefined
     put(chair(dir), seat.chairX, seat.chairY, CHAIR_FROM)
-    put(desk(screen(one?.a?.screen ?? 'off', one?.a?.still ? 0 : Math.floor(now / 300)), owner), seat.x, seat.y, DESK_FROM)
+    put(desk(screen((!one?.a?.suite && one?.a?.screen) || 'off', one?.a?.still ? 0 : Math.floor(now / 300)), owner), seat.x, seat.y, DESK_FROM)
     if (sitting) {
       figure(sitting)
       if (dir.startsWith('-')) put(chairFront(dir), seat.chairX, seat.chairY, CHAIR_FROM)
@@ -104,6 +118,16 @@ function draw(now) {
   }
   put(cafe(), BAR.x, BAR.y, CAFE_FROM)
   for (const c of walking.filter(c => c.a.x >= 164).sort((a, b) => a.a.y - b.a.y)) figure(c)
+  if (floor === 0) {
+    g.drawImage(suiteBack(), -ORIGIN.x, -ORIGIN.y)
+    for (const c of suite.filter(c => c !== boss).sort((a, b) => a.a.x + a.a.y - b.a.x - b.a.y)) figure(c)
+    const dir = boss?.a.pose.dir ?? 'x'
+    put(chair(dir), SUITE.chairX, SUITE.chairY, CHAIR_FROM)
+    if (boss) figure(boss)
+    if (dir.startsWith('-')) put(chairFront(dir), SUITE.chairX, SUITE.chairY, CHAIR_FROM)
+    g.drawImage(suiteFront(screen(boss?.a.screen ?? 'off', boss?.a.still ? 0 : Math.floor(now / 300))), -ORIGIN.x, -ORIGIN.y)
+  }
+  for (const { a } of cast) if (a?.party !== undefined) confetti(a.x, a.y, a.party)
   labels(cast, now)
 }
 
@@ -153,9 +177,9 @@ function labels(cast, now) {
 // Everything that changes only with news or a click.
 function words() {
   const staff = office.workers.filter(w => !w.leftAt), needs = staff.filter(w => w.status === 'needs'), busy = staff.filter(w => w.status === 'working')
-  set($('place'), office.place || 'The office')
+  set($('place'), officeName(office.place))
   set($('count'), closed ? 'The chat has ended' : [`${staff.length} here`, busy.length && `${busy.length} working`, needs.length && `${needs.length} need${needs.length > 1 ? '' : 's'} you`].filter(Boolean).join(' · '))
-  document.title = `${needs.length && !closed ? '❗ ' : ''}${office.place || 'Office'} · Claude Office`
+  document.title = `${needs.length && !closed ? '❗ ' : ''}${officeName(office.place)}`
   document.body.classList.toggle('closed', closed > 0)
 
   const floors = Math.max(1, ...office.workers.map(w => Math.floor(w.seat / DESKS) + 1))
@@ -184,18 +208,20 @@ function words() {
   $('card').hidden = !w
   if (!w) return
   set($('who'), p.name)
-  set($('role'), w.id === 'main' ? `Main agent, ${p.temper.name}` : `${w.type}, ${p.temper.name}`)
+  set($('role'), w.id === 'main' ? `${isBoss(w) ? 'The boss' : 'Main agent'}, ${p.temper.name}` : `${w.type}, ${p.temper.name}`)
   set($('task'), w.job || 'Nothing yet')
   const boss = people.get(w.boss)
   $('bossrow').hidden = !boss
   set($('boss'), boss?.name ?? '')
-  const canFire = !closed && !w.leftAt && ['working', 'needs'].includes(w.status)
+  const team = isBoss(w) ? staff.length - 1 : 0
   $('fire').hidden = sure
-  $('fire').disabled = !canFire
-  set($('fire'), w.status === 'firing' ? 'Stopping…' : `Fire ${p.name}`)
+  $('fire').disabled = closed > 0 || !canFire(w)
+  set($('fire'), w.status === 'firing' ? 'Stopping…' : `Fire ${p.name}${team ? ' and the team' : ''}`)
   $('sure').hidden = !sure
-  set($('warn'), w.id === 'main'
-    ? `${p.name} is the main agent. This stops the chat's current turn, and any agent it is waiting for. A file it is writing may be left half done.`
+  set($('warn'), team
+    ? `This fires ${p.name} and everyone who works for ${p.name}: ${team} agent${team > 1 ? 's' : ''}. All of them stop at once, with the commands they are running. A file being written may be left half done.`
+    : w.id === 'main'
+    ? `${p.name} is the main agent. This stops the chat's current turn. A file it is writing may be left half done.`
     : `${p.name} stops at once, and a command it is running is ended. A file it is writing may be left half done.`)
 }
 

@@ -11,12 +11,32 @@ const freeSeat = workers => {
 }
 
 const hire = (office, id, now) => {
-  const worker = { id, type: 'main', job: '', boss: null, seat: freeSeat(office.workers), status: 'idle', tool: '', note: '', calls: [], asks: '', hiredAt: now, since: now, rested: 0, lastAt: now, leftAt: 0 }
+  const worker = { id, type: 'main', job: '', boss: null, seat: freeSeat(office.workers), status: 'idle', tool: '', note: '', calls: [], asks: '', hiredAt: now, since: now, rested: 0, lastAt: now, leftAt: 0, trips: [] }
   office.workers.push(worker)
   return worker
 }
 
+// "claude-office" is the Claude Office Project's Office.
+export const officeName = place => {
+  const name = place.split(/[\s_-]+/).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(' ')
+  return name ? `${name}${/\bproject$/i.test(name) ? '' : ' Project'}'s Office` : 'Claude Office'
+}
+
+export const isBoss = w => w.trips?.at(-1)?.to === 'suite'
+export const canFire = w => !w.leftAt && (['working', 'needs'].includes(w.status) || (isBoss(w) && w.status !== 'firing'))
+const team = office => office.workers.filter(w => w.id !== MAIN && !w.leftAt)
+
+// While anyone works for it, the main agent is the boss and sits in the suite.
 export function apply(office, e, now) {
+  const main = office.workers.find(w => w.id === MAIN), was = main && { status: main.status, since: main.since, rested: main.rested }
+  change(office, e, now)
+  if (!main) return
+  const to = team(office).length ? 'suite' : 'desk'
+  // What it was doing when it set off says where it stood.
+  if (to !== (main.trips.at(-1)?.to ?? 'desk')) main.trips = [...main.trips, { to, at: now, was }].slice(-4)
+}
+
+function change(office, e, now) {
   if (e.t === 'open') {
     Object.assign(office, { chat: e.chat, place: e.place })
     const main = hire(office, MAIN, now)
@@ -39,6 +59,7 @@ export function apply(office, e, now) {
     // The news that it left can come twice, the second time with the better reason.
     const first = w.leftAt || now
     Object.assign(w, { status, tool: '', calls: [], leftAt: now })
+    w.toSuite = team(office).length > 0 // where the one who gets its work is
     const { id, type, job, since } = w
     office.log = [{ id, type, job, since, status, leftAt: first }, ...office.log.filter(x => x.id !== id || x.since !== since)].slice(0, LOG)
   }
@@ -67,7 +88,11 @@ export function apply(office, e, now) {
       return void Object.assign(w, { status: bad ? 'error' : e.reason === 'aborted' ? (w.status === 'fired' ? 'fired' : 'stopped') : 'idle', tool: '', note: '', calls: [], since: now })
     }
     case 'left': return void leave({ completed: 'done', failed: 'error', stopped: 'stopped', fired: 'fired' }[e.status])
-    case 'firing': return void Object.assign(w, { status: 'firing' })
+    case 'firing':
+      // The whole team goes with the boss.
+      for (const x of w.id === MAIN ? team(office) : []) x.status = 'firing'
+      if (w.id !== MAIN || ['working', 'needs'].includes(w.status)) w.status = 'firing'
+      return
     case 'fired': return void (w.id === MAIN ? Object.assign(w, { status: 'fired', tool: '', note: '', calls: [], since: now }) : leave('fired'))
     case 'fire-failed': return void Object.assign(w, { status: w.leftAt ? w.status : 'working', note: `Could not stop: ${e.why}` })
   }

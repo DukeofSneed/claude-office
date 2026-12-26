@@ -32,3 +32,24 @@ test('work that comes in at any moment of the break brings it back to its desk',
     assert.ok(act(w, p, rest + 4500).seated, `not back after a break of ${rest}`)
   }
 })
+
+test('it is promoted, sits in the suite in a suit, and goes back, without a jump, whenever the team comes and goes', () => {
+  const sub = { t: 'start', id: 'a', type: 'Explore', job: 'Look' }
+  for (const busy of [true, false]) for (let start = 300; start < 60_000; start += 1700) for (const stay of [500, 3100, 5000, 9000, 40_000]) {
+    const office = idleOffice(), [w] = office.workers, back = start + stay, again = back + (start % 6000), end = again + 30_000
+    if (busy) apply(office, { t: 'start', id: 'main', job: 'Go' }, 200)
+    const todo = [[start, sub], [back, { t: 'left', id: 'a', status: 'completed' }], [again, { ...sub, id: 'b' }]]
+    let last
+    for (let now = 250; now < end; now += 50) {
+      while (todo.length && todo[0][0] <= now) apply(office, todo.shift()[1], now)
+      const a = act(w, p, now)
+      if (last) assert.ok(far(a, last) < 9, `a jump of ${far(a, last)} at ${now} (${busy}, ${start}, ${stay})`)
+      if (now > start + 1100) assert.ok(a.pose.suit)
+      if (stay === 40_000 && now === back - 50) assert.ok(a.suite && a.seated)
+      last = a
+    }
+    assert.ok(last.suite && last.seated)
+    apply(office, { t: 'left', id: 'b', status: 'completed' }, end)
+    assert.ok(act(w, p, end + 12_000).seated && !act(w, p, end + 12_000).suite)
+  }
+})

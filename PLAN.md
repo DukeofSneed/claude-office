@@ -21,6 +21,7 @@ desk, react when something happens, and leave when they finish.
 | No news for 3 minutes | "Quiet for 4 min" with a question mark. It may be a long build, so it does not say "stuck" |
 | Finishes | Cheers, hands its paper to the main agent, leaves. It stays about 20 seconds, so short jobs are seen |
 | Stopped or fired | Sits back, or packs a box, and leaves |
+| Has subagents | The main agent is promoted: confetti, a suit, and a walk to the executive office. It goes back to its desk, suit on, when the last one leaves |
 | Nothing to do | The main agent naps, hums, spins its chair, stretches, and walks to the coffee bar. It runs back when work comes in |
 | You click a worker | It hops, looks at you and has something to say |
 
@@ -41,7 +42,8 @@ Click a worker, Fire, confirm. Measured with `tests/firing.live.mjs`, about 0.1 
 - in the middle of a command: the command ends too, also one it started in the background;
 - in the middle of writing a long reply: the reply is cut off;
 - an agent the main agent waits for: the main agent carries on;
-- the main agent: its turn and its command end, with any agent it waits for. Background agents work on.
+- the boss (the main agent): the whole team stops, background agents too, and its own turn and command end.
+  It can be fired while it only waits for its team.
 
 The main agent is told that the task is cancelled, not to wait and not to hire a replacement. That costs
 one short turn. File changes already made stay, and a file being written can be left half done.

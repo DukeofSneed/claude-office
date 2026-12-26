@@ -6,10 +6,11 @@ import { randomBytes } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { apply, clear, newOffice } from './roster.mjs'
+import { apply, canFire, clear, newOffice } from './roster.mjs'
 
-const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
-const FILES = ['office.html', 'office.css', 'office.js', 'art.js', 'life.js', 'people.js', 'iso.js']
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png' }
+const SHARED = ['roster.mjs']
+const FILES = ['office.html', 'office.css', 'office.js', 'art.js', 'life.js', 'people.js', 'iso.js', 'icon.png']
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'" }
 
 const key = randomBytes(16).toString('hex')
@@ -37,7 +38,7 @@ const server = createServer(async (req, res) => {
   }
   if (url.pathname === '/fire' && req.method === 'POST') {
     const id = url.searchParams.get('id')
-    const worker = office.workers.find(w => w.id === id && !w.leftAt)
+    const worker = office.workers.find(w => w.id === id && canFire(w))
     if (!worker) return answer(404)
     apply(office, { t: 'firing', id }, Date.now())
     tell({ fire: id })
@@ -45,8 +46,8 @@ const server = createServer(async (req, res) => {
     return answer(204)
   }
   const file = url.pathname.slice(1)
-  if (!FILES.includes(file)) return answer(404)
-  answer(200, await readFile(new URL(`./web/${file}`, import.meta.url)), { 'content-type': `${TYPES[file.split('.').pop()]}; charset=utf-8` })
+  if (!FILES.includes(file) && !SHARED.includes(file)) return answer(404)
+  answer(200, await readFile(new URL(SHARED.includes(file) ? `./${file}` : `./web/${file}`, import.meta.url)), { 'content-type': TYPES[file.split('.').pop()] })
 })
 
 const tell = message => process.stdout.write(JSON.stringify(message) + '\n')

@@ -2,7 +2,9 @@
 import { box, canvas, left, onLeft, onRight, right, sprite, top } from './iso.js'
 
 export const ROOM = { w: 192, d: 176, wall: 54 }
-export const SIZE = { w: ROOM.w + ROOM.d + 16, h: ROOM.wall + (ROOM.w + ROOM.d) / 2 + 16 }
+// The boss's own office, beside the hall. Its near corner is as far down as the picture goes at 3x in a normal window.
+export const SUITE = { x: 192, y: 54, w: 54, d: 96, door: 68, chairX: 208, chairY: 104 }
+export const SIZE = { w: ROOM.w + ROOM.d + 16, h: ROOM.wall + (SUITE.x + SUITE.w + SUITE.y + SUITE.d) / 2 + 16 }
 export const ORIGIN = { x: ROOM.d + 8, y: ROOM.wall + 9 }
 export const DESKS = 9 // on each floor
 export const HALL = 178 // the open strip beside the desks, in front of the door
@@ -21,6 +23,9 @@ const PANEL = ['#c3cdea', '#8c99c4', '#7683b0', '#dde4f7']
 const DESK = ['#f1e6d4', '#cdb799', '#b59d7e', '#fff8ea']
 const DRAWER = ['#d8c6aa', '#b9a183', '#9d8567']
 const DARK = ['#4a5070', '#2c3049', '#363b58']
+
+const GOLD = ['#f7d583', '#c5923f', '#e2b561']
+const WOOD = ['#a8694a', '#6d3f2f', '#84503a', '#c58a66']
 
 const mugOf = ([light, dark]) => ['#5b3a2c', dark, light]
 
@@ -97,7 +102,7 @@ function windows(w, h, seed, at, hour) {
 
 const PICTURE = ['ffffffffffffffff', 'fwwwwwwwwwwwwwwf', 'fwssssssssssssWf', 'fwssssssosssssWf', 'fwsssssoooosssWf', 'fwsssssoooosssWf', 'fwssmsssoosssmWf', 'fwsmmmssssssmmWf', 'fwmmmmmssssmmmWf', 'fwgmmmmmssmmmmWf', 'fwgggmmmmmmmggWf', 'fwggggggmggggGWf', 'fwwwwwwwwwwwwwwf', 'ffffffffffffffff']
 
-export const room = hour => sprite(`room ${hour}`, SIZE.w, SIZE.h, g => {
+export const room = (hour, suite = true) => sprite(`room ${hour} ${suite}`, SIZE.w, SIZE.h, g => {
   const { w, d, wall } = ROOM
   g.translate(ORIGIN.x, ORIGIN.y)
   // floor
@@ -130,6 +135,15 @@ export const room = hour => sprite(`room ${hour}`, SIZE.w, SIZE.h, g => {
   // the end of the other wall
   onRight(g, grid(PICTURE, { f: '#3a3150', w: '#f4efe4', W: '#f4efe4', s: '#f3b68f', o: '#fff0c4', m: '#6f6a9f', g: '#4d8d7f', G: '#4d8d7f' }), 0, 150, 22)
   plant(g, 9, 163, 0, 2)
+  if (!suite) return
+  const s = SUITE
+  left(g, s.x, s.y + s.d, -6, s.w, 6, '#3d2a35')
+  right(g, s.x + s.w, s.y, -6, s.d, 6, '#33232d')
+  for (let i = 0; i < s.d; i += 8) top(g, s.x, s.y + i, 0, s.w, 8, i % 16 ? '#8b5f4c' : '#946753')
+  left(g, s.x, s.y + s.d, -1, s.w, 1, GOLD[0])
+  right(g, s.x + s.w, s.y, -1, s.d, 1, GOLD[0])
+  top(g, s.x + 5, s.y + 28, 0, 45, 46, GOLD[1])
+  top(g, s.x + 7, s.y + 30, 0, 41, 42, '#7d3148')
 })
 
 function plant(g, x, y, z, size) {
@@ -144,6 +158,39 @@ function plant(g, x, y, z, size) {
   const img = grid(leaf, { l: '#3f9a7c', L: '#74cfa4' })
   g.drawImage(img, x - y - Math.floor(img.width / 2), (x + y) / 2 - z - h - img.height + 2)
 }
+
+// The suite's glass walls with the way in, and the cabinet with the trophy.
+export const suiteBack = () => sprite('suite back', SIZE.w, SIZE.h, g => {
+  g.translate(ORIGIN.x, ORIGIN.y)
+  const s = SUITE, high = 28, gap = [s.door - 11, s.door + 11], end = s.y + s.d
+  for (const [y, to] of [[s.y, gap[0]], [gap[1], end]]) {
+    right(g, s.x, y, 0, to - y, high, '#cfe6ff2b')
+    right(g, s.x, y, 0, to - y, 4, WOOD[2])
+  }
+  for (const y of [s.y, gap[0] - 2, gap[1], 114, end - 2]) right(g, s.x, y, 0, 2, high, GOLD[1])
+  right(g, s.x, s.y, high, s.d, 2, GOLD[2])
+  left(g, s.x, s.y, 0, s.w, high, '#cfe6ff38')
+  left(g, s.x, s.y, 0, s.w, 4, WOOD[1])
+  for (const x of [s.x, s.x + 26, s.x + s.w - 2]) left(g, x, s.y, 0, 2, high, GOLD[1])
+  left(g, s.x, s.y, high, s.w, 2, GOLD[0])
+  box(g, 222, 56, 0, 20, 7, 13, WOOD)
+  left(g, 224, 63, 2, 7, 9, WOOD[2]); left(g, 233, 63, 2, 7, 9, WOOD[2])
+  left(g, 229, 63, 6, 1, 2, GOLD[0]); left(g, 234, 63, 6, 1, 2, GOLD[0])
+  box(g, 229, 58, 13, 5, 4, 2, DARK); box(g, 231, 59, 15, 1, 2, 3, GOLD); box(g, 229, 58, 18, 5, 4, 5, GOLD)
+})
+
+export const suiteFront = screen => sprite(`suite front ${screen.key}`, SIZE.w, SIZE.h, g => {
+  g.translate(ORIGIN.x, ORIGIN.y)
+  box(g, 219, 84, 0, 19, 40, 9, WOOD)
+  box(g, 217, 82, 9, 24, 44, 2, ['#b87653', '#7a4735', '#935a41', '#dca17c'])
+  right(g, 238, 88, 3, 32, 1, GOLD[1])
+  box(g, 227, 86, 11, 5, 3, 2, DARK)
+  box(g, 219, 86, 13, 20, 2, 14, GOLD)
+  onLeft(g, screen.img, 220, 88, 14)
+  box(g, 233, 98, 11, 3, 12, 3, GOLD) // the name plate
+  box(g, 224, 114, 11, 7, 8, 2, ['#f7f3ea', '#c9c3b5', '#ddd7ca'])
+  plant(g, 236, 140, 0, 2)
+})
 
 // The coffee bar by the front edge. The middle stays empty, so that the face of the one behind it shows.
 export const cafe = () => sprite('cafe', 90, 70, g => {
@@ -266,18 +313,21 @@ const SKIN = {
   clay: ['#f0a285', '#b9593a', '#d97757'], peach: ['#f9bd9b', '#cb7750', '#e8956c'], rust: ['#dc8567', '#96452b', '#bd6040'],
   sand: ['#f7cda4', '#c18a58', '#e0a878'], rose: ['#f4a99c', '#b7574f', '#dc7d70'],
 }
+// top, the side in shadow, the front
+const SUIT = { navy: ['#4a68b0', '#243766', '#334c8a'], wine: ['#a84a62', '#5e2136', '#823149'], forest: ['#46936f', '#1e5140', '#2f7057'], plum: ['#8a63b3', '#472e68', '#654589'], teal: ['#3f97a6', '#1b525e', '#2b7280'] }
 const CARD = ['#e6c08e', '#b98a56', '#cda06c']
 const FROM = { x: 30, y: 46 }
 export const PERSON_FROM = FROM
 
 // pose: dir (x, y, -x, -y: which way it faces), eyes, look (-1 to 1), arms, step (0 to 3 when it
 // walks), sit, hold, up (how far off the ground).
-export function worker(p, { dir = 'x', eyes = 'open', look = 0, arms = 'down', beat = 0, step = -1, sit = false, hold = '', up = 0 }) {
-  const key = ['p', p.shade, p.hat, p.tie, dir, eyes, look, arms, beat, step, sit, hold, up, hold === 'mug' && p.mug]
+export function worker(p, { dir = 'x', eyes = 'open', look = 0, arms = 'down', beat = 0, step = -1, sit = false, hold = '', up = 0, suit = false }) {
+  const key = ['p', p.shade, p.hat, p.tie, dir, eyes, look, arms, beat, step, sit, hold, up, suit && p.suit, hold === 'mug' && p.mug]
   return sprite(key.join(), 60, 64, g => {
     g.translate(FROM.x, FROM.y - up)
     const [t, dark, face] = SKIN[p.shade]
     const skin = dir === 'y' ? [t, face, dark] : [t, dark, face]
+    const [st, sd, sf] = SUIT[p.suit], cloth = suit ? (dir === 'y' ? [st, sf, sd] : [st, sd, sf]) : skin
     const parts = []
     // s runs across the body, f from back to front
     const put = (s, f, z, ws, wf, h, colors) => {
@@ -289,16 +339,23 @@ export function worker(p, { dir = 'x', eyes = 'open', look = 0, arms = 'down', b
     const flush = () => { for (const [, draw] of parts.sort((a, b) => a[0] - b[0])) draw(); parts.length = 0 }
 
     const z = sit ? 8 : 4
-    if (sit) for (const s of [-7, -3, 1, 5]) put(s, 3, z - 3, 2, 4, 3, skin)
+    let flushLater
+    if (sit) for (const s of [-7, -3, 1, 5]) put(s, 3, z - 3, 2, 4, 3, cloth)
     else [-7, -4, 2, 5].forEach((s, i) => {
       const lift = step >= 0 && (i + step) % 2 === 0 ? 1 : 0
-      put(s, step >= 0 ? (lift ? 0 : -3) : -2, lift, 2, 4, 4 - lift, skin)
+      put(s, step >= 0 ? (lift ? 0 : -3) : -2, lift, 2, 4, 4 - lift, cloth)
     })
     put(-8, -4, z, 16, 8, 11, skin)
-    const stub = s => put(s < 0 ? -11 : 8, -2, z + 4, 3, 4, 3, skin)
-    const raised = (s, h) => put(s < 0 ? -11 : 8, -1, z + 5, 3, 3, 10 + h, skin)
+    if (suit) { put(-9, -5, z, 18, 10, 4, cloth); if (seen) flushLater = () => { mark(-3, z, 6, 4, '#fffaf0', 5); mark(-1, z, 2, 4, '#e2b561', 5) } }
+    const stub = s => put(s < 0 ? -11 : 8, -2, z + (suit ? 2 : 4), 3, 4, 3, cloth)
+    const raised = (s, h) => {
+      const at = s < 0 ? -11 : 8
+      if (!suit) return put(at, -1, z + 5, 3, 3, 10 + h, skin)
+      // A sleeve, a white cuff and a hand.
+      put(at, -1, z + 5, 3, 3, 5 + h, cloth); put(at, -1, z + 10 + h, 3, 3, 1, ['#fffaf0', '#cfc8b8', '#e4ddcd']); put(at - 1, -2, z + 11 + h, 5, 4, 4, skin)
+    }
     const front = []
-    const reach = (side, zz, long = 3) => put(side < 0 ? -11 : 8, -1, zz, 3, 5 + long, 3, skin)
+    const reach = (side, zz, long = 3) => put(side < 0 ? -11 : 8, -1, zz, 3, 5 + long, 3, cloth)
     if (arms === 'down') { stub(-1); stub(1) }
     if (arms === 'type') { reach(-1, z + 2 + beat); reach(1, z + 3 - beat) }
     if (arms === 'mouse') { stub(-1); reach(1, z + 2, 4 + beat) }
@@ -317,6 +374,7 @@ export function worker(p, { dir = 'x', eyes = 'open', look = 0, arms = 'down', b
     if (!seen && hold) { const body = parts.splice(0); carry(); parts.push(...body) }
     flush()
 
+    flushLater?.()
     // the face
     const y = z + 5
     if (seen) {
@@ -331,7 +389,7 @@ export function worker(p, { dir = 'x', eyes = 'open', look = 0, arms = 'down', b
         if (p.hat === 'glasses') { mark(s - 1, y + 4, 5, 1, '#2b2f4a'); mark(s - 1, y - 1, 5, 1, '#2b2f4a'); mark(s - 1, y, 1, 4, '#2b2f4a'); mark(s + 3, y, 1, 4, '#2b2f4a'); mark(s, y + 3, 1, 1, '#ffffff88') }
       }
       if (p.hat === 'glasses') mark(-2, y + 2, 4, 1, '#2b2f4a')
-      if (p.tie) { mark(-1, z + 2, 2, 2, '#3f6fd1'); mark(-1, z, 2, 2, '#2f57ad') }
+      if (p.tie && !suit) { mark(-1, z + 2, 2, 2, '#3f6fd1'); mark(-1, z, 2, 2, '#2f57ad') }
     }
     for (const draw of front) draw()
     flush()

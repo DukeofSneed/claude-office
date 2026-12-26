@@ -14,6 +14,7 @@ subagent. README.md says how to run and test it, PLAN.md what it should become.
 - A chat that never ran `/office` must behave as if the plugin were not there: record nothing, and hook `tool.run` only for the two command tools (a hook on every tool turns off background web fetches).
 - A failure here must never break or slow a chat.
 - Firing stops the agent at once, its running command included. Run `tests/firing.live.mjs` after any change to `hooks/`. Goal: under 5 seconds, it takes about 0.1.
+- The main agent is the boss while any subagent is there (`trips` in `roster.mjs`). Firing the boss fires every subagent.
 - Never end the chat's own process, and never delete a chat, worktree or file.
 - The server listens on 127.0.0.1 only, checks Host and Origin, and wants the key from the link on every request.
 - Jobs, notes and questions come from prompts and agents: show them with `textContent`, never as HTML.
